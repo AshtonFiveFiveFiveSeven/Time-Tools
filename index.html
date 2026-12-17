@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Time Tools</title>
+<script>
+try{var t=localStorage.getItem('tt_theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}
+</script>
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--muted:#6b7280;--label:#4b5563;--line:#e5e7eb;--field:#d1d5db;--soft:#f3f4f6;--soft2:#e5e7eb;--inv-bg:#1a1a1a;--inv-fg:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d0d0d;--fg:#f2f2f2;--muted:#9ca3af;--label:#b4b9c2;--line:#2a2a2a;--field:#404040;--soft:#1c1c1c;--soft2:#2a2a2a;--inv-bg:#f2f2f2;--inv-fg:#0d0d0d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d0d0d;--fg:#f2f2f2;--muted:#9ca3af;--label:#b4b9c2;--line:#2a2a2a;--field:#404040;--soft:#1c1c1c;--soft2:#2a2a2a;--inv-bg:#f2f2f2;--inv-fg:#0d0d0d;color-scheme:dark}
+*,*::before,*::after{box-sizing:inherit}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100%;display:flex;justify-content:center;align-items:center;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:3.5rem 0}
+.container{text-align:center;padding:2rem;width:100%;max-width:500px}
+h1{font-size:1.75rem;margin:0 0 .5rem;font-weight:600}
+.now{font-size:1.25rem;color:var(--label);margin-bottom:1.5rem;font-variant-numeric:tabular-nums}
+.tabs{display:flex;justify-content:center;gap:.5rem;margin-bottom:2rem;border-bottom:1px solid var(--line);padding-bottom:1rem;flex-wrap:wrap}
+button{font:inherit;color:inherit}
+.tab-btn{background:transparent;border:0;padding:.5rem 1rem;border-radius:6px;cursor:pointer;color:var(--muted);font-weight:500;font-size:.95rem;transition:background-color .2s}
+.tab-btn:hover{background:var(--soft)}
+.tab-btn[aria-selected="true"]{background:var(--inv-bg);color:var(--inv-fg)}
+.panel{display:none}
+.panel.active{display:block;animation:fade .3s ease-in-out}
+@keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.panel.active{animation:none}.bar{transition:none!important}}
+.big{font-size:3.5rem;font-weight:bold;margin:1rem 0;font-variant-numeric:tabular-nums;line-height:1.1}
+.mid{font-size:2.25rem;font-weight:bold;margin:1rem 0;font-variant-numeric:tabular-nums;line-height:1.2}
+.row{display:flex;gap:.5rem;justify-content:center;margin-bottom:1.5rem;align-items:flex-end;flex-wrap:wrap}
+.field{display:flex;flex-direction:column;text-align:left;gap:.25rem}
+.field label{font-size:.85rem;color:var(--label);font-weight:500}
+input[type=time],input[type=datetime-local],input[type=number],select{padding:.5rem;border:1px solid var(--field);border-radius:6px;font:inherit;font-size:1rem;background:var(--bg);color:var(--fg)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.action{padding:.5rem 1rem;background:var(--soft);border:1px solid var(--field);border-radius:6px;cursor:pointer;font-size:1rem;height:42px;transition:background-color .2s}
+.action:hover{background:var(--soft2)}
+.status{font-size:.95rem;color:var(--muted);min-height:1.4em}
+.sub{font-size:1rem;color:var(--muted);font-weight:400}
+.track{width:100%;background:var(--soft2);border-radius:9999px;height:12px;margin:1.25rem 0 .5rem;overflow:hidden}
+.bar{height:100%;background:var(--inv-bg);width:0;border-radius:9999px;transition:width .3s ease-in-out}
+.pct{font-size:.9rem;font-weight:600;color:var(--label);margin-bottom:.5rem}
+.note{font-size:.8rem;color:var(--muted);min-height:1.2em}
+.check{display:flex;align-items:center;justify-content:center;gap:.5rem;margin-top:.75rem;font-size:.9rem;color:var(--label);cursor:pointer}
+.check input{cursor:pointer;width:16px;height:16px;accent-color:var(--inv-bg)}
+.settings{position:fixed;top:calc(env(safe-area-inset-top,0px) + .75rem);right:.75rem;display:flex;gap:.4rem}
+.settings button{background:var(--soft);border:1px solid var(--field);border-radius:6px;padding:.35rem .7rem;font-size:.85rem;cursor:pointer}
+.settings button:hover{background:var(--soft2)}
+.credit{position:fixed;right:.9rem;bottom:calc(env(safe-area-inset-bottom,0px) + .6rem);font-family:"Comic Sans MS","Comic Sans","Comic Neue","Chalkboard SE",cursive;font-size:.85rem;color:var(--muted);pointer-events:none}
+</style>
+</head>
+<body>
+<div class="settings">
+  <button id="sound-btn" type="button" aria-pressed="true">Sound: on</button>
+  <button id="theme-btn" type="button">Dark mode</button>
+</div>
+
+<main class="container">
+  <h1>Time Tools</h1>
+  <div class="now" id="now" role="timer">--:--:--</div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab-btn" role="tab" id="t-daily" aria-controls="p-daily" data-tab="daily">Daily Timer</button>
+    <button class="tab-btn" role="tab" id="t-event" aria-controls="p-event" data-tab="event">Future Date</button>
+    <button class="tab-btn" role="tab" id="t-calc" aria-controls="p-calc" data-tab="calc">Calculator</button>
+  </div>
+
+  <section class="panel" id="p-daily" role="tabpanel" aria-labelledby="t-daily">
+    <div class="row">
+      <div class="field"><label for="d-time">Target Time</label><input type="time" id="d-time" value="14:00" step="1"></div>
+      <button class="action" id="d-set" type="button">Set Timer</button>
+    </div>
+    <div class="status" id="d-status">Time remaining:</div>
+    <div class="big" id="d-count" role="timer">--:--:--</div>
+  </section>
+
+  <section class="panel" id="p-event" role="tabpanel" aria-labelledby="t-event">
+    <div class="row">
+      <div class="field"><label for="e-date">Select Future Date &amp; Time</label><input type="datetime-local" id="e-date" max="2100-12-31T23:59"></div>
+    </div>
+    <div class="row" style="margin-bottom:.75rem">
+      <div class="field" style="width:100%;max-width:280px">
+        <label for="e-base">Calculate Progress From (0%)</label>
+        <select id="e-base">
+          <option value="auto">Auto (Smart Baseline)</option>
+          <option value="created">When timer was set</option>
+          <option value="today">Start of Today (00:00)</option>
+          <option value="year">Start of Year (Jan 1)</option>
+        </select>
+      </div>
+    </div>
+    <label class="check"><input type="checkbox" id="e-weekends"><span>Exclude weekends (Saturday &amp; Sunday)</span></label>
+    <div class="status" id="e-status" style="margin-top:1rem">Time until date:</div>
+    <div class="mid" id="e-count" role="timer"></div>
+    <div class="track" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="bar" id="e-bar"></div></div>
+    <div class="pct" id="e-pct">0.0% done</div>
+    <div class="note" id="e-note"></div>
+  </section>
+
+  <section class="panel" id="p-calc" role="tabpanel" aria-labelledby="t-calc">
+    <div class="row" style="margin-bottom:1rem">
+      <div class="field" style="width:130px"><label for="c-start">Start Time</label><input type="time" id="c-start" value="12:00"></div>
+      <div class="field" style="width:90px"><label for="c-op">Action</label><select id="c-op"><option value="add">Add</option><option value="sub">Subtract</option></select></div>
+    </div>
+    <div class="row">
+      <div class="field" style="width:80px"><label for="c-h">Hours</label><input type="number" id="c-h" min="0" value="0"></div>
+      <div class="field" style="width:80px"><label for="c-m">Minutes</label><input type="number" id="c-m" min="0" value="0"></div>
+    </div>
+    <div class="status" style="margin-top:1rem">Result Time:</div>
+    <div class="mid" id="c-out" style="margin:.5rem 0">--:-- --</div>
+    <div class="note" id="c-note"></div>
+  </section>
+</main>
+
+<div class="credit">Made By Ashton</div>
+
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id)};
+var DAY=864e5,HOUR=36e5,MIN=6e4;
+var pad=function(n){return String(n).padStart(2,'0')};
+
+/* ---------- storage (safe) ---------- */
+var S={};
+try{S=JSON.parse(localStorage.getItem('tt_state')||'{}')||{}}catch(e){S={}}
+S.starts=S.starts||{};
+function save(){
+  var k=Object.keys(S.starts);
+  if(k.length>20)k.sort(function(a,b){return S.starts[a]-S.starts[b]}).slice(0,k.length-20).forEach(function(x){delete S.starts[x]});
+  try{localStorage.setItem('tt_state',JSON.stringify(S))}catch(e){}
+}
+
+/* ---------- theme ---------- */
+var root=document.documentElement,themeBtn=$('theme-btn');
+var mq=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;
+function isDark(){var t=root.dataset.theme;return t?t==='dark':!!(mq&&mq.matches)}
+function syncTheme(){themeBtn.textContent=isDark()?'Light mode':'Dark mode'}
+themeBtn.addEventListener('click',function(){
+  var next=isDark()?'light':'dark';root.dataset.theme=next;
+  try{localStorage.setItem('tt_theme',next)}catch(e){}
+  syncTheme();
+});
+if(mq&&mq.addEventListener)mq.addEventListener('change',syncTheme);
+syncTheme();
+
+/* ---------- click sound ---------- */
+var WAV='UklGRsQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YWEBAAB3g21fi4yUmFeCd1F9SKl8cexXWG0nluS4a2ZSXq0qaKRG37MXqGpf/4MajWVH0Xd8y4WXhk5gdamDhqFhp3dKlnKcmHaEZalhhJ1ksXWfpleOTniisq5WVTBMsKulnGiVgXVtW3atnnV+QFHDdHSRSJiRdnh2ZHuZj2WKc1CfZZSwYHJsZI2JhIiIbnVQaX6EmHGljHx8Q42Kb5V9foyGfX5qb36Ci41qb5F3j5F5hn2BiXZegoaWmWByZ36jlpR/aVpoa5WTjY9vf25wnH2ahnGDa3dyf4WCmIJ2iHF8gWmFhH+keXB0cYyGiH1yfXN9hnyFfIONfIBsf41/iHRmd36DjY2HgoF1dYV8f4F5fnqDin6DeXyHfXyBe3+Be4N8foODfn96gIOHe3t9gYyAgIV4gYR9h4J9gIeGf39+goaHgn99gICBfnyEhYKBeoCCgIaAf32Bfn6Ce4SCgIJ+gABMSVNUNgAAAElORk9JQ09QFgAAAEExIEZyZWUgU291bmQgRWZmZWN0cwBJTkFNCwAAAENsaWNrIEZhc3QAAA==',ctx=null,buf=null,fallback=null,soundOn=S.sound!==false;
+var soundBtn=$('sound-btn');
+function syncSound(){soundBtn.textContent='Sound: '+(soundOn?'on':'off');soundBtn.setAttribute('aria-pressed',soundOn)}
+function initAudio(){
+  if(ctx||fallback)return;
+  var bin=atob(WAV),u=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  var AC=window.AudioContext||window.webkitAudioContext;
+  if(AC){
+    try{
+      ctx=new AC();
+      var p=ctx.decodeAudioData(u.buffer.slice(0),function(b){buf=b},function(){});
+      if(p&&p.catch)p.catch(function(){});
+      return;
+    }catch(e){ctx=null}
+  }
+  fallback=new Audio('data:audio/wav;base64,'+WAV);
+}
+function playClick(){
+  if(!soundOn)return;
+  try{
+    initAudio();
+    if(ctx){
+      if(ctx.state==='suspended')ctx.resume();
+      if(!buf)return;
+      var s=ctx.createBufferSource();s.buffer=buf;s.connect(ctx.destination);s.start(0);
+    }else if(fallback){var a=fallback.cloneNode();a.play().catch(function(){})}
+  }catch(e){}
+}
+document.addEventListener('pointerdown',initAudio,{once:true,passive:true});
+document.addEventListener('click',playClick,true);
+soundBtn.addEventListener('click',function(){soundOn=!soundOn;S.sound=soundOn;save();syncSound()});
+syncSound();
+
+/* ---------- tabs ---------- */
+var tabs=document.querySelectorAll('.tab-btn');
+function showTab(name){
+  tabs.forEach(function(b){
+    var on=b.dataset.tab===name;
+    b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;
+    $('p-'+b.dataset.tab).classList.toggle('active',on);
+  });
+  S.tab=name;save();tick();
+}
+tabs.forEach(function(b){b.addEventListener('click',function(){showTab(b.dataset.tab)})});
+document.querySelector('.tabs').addEventListener('keydown',function(e){
+  if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;
+  var a=[].slice.call(tabs),i=a.findIndex(function(b){return b.getAttribute('aria-selected')==='true'});
+  var n=a[(i+(e.key==='ArrowRight'?1:a.length-1))%a.length];showTab(n.dataset.tab);n.focus();
+});
+
+/* ---------- daily timer ---------- */
+var dTime=$('d-time'),dStatus=$('d-status'),dCount=$('d-count');
+var dTarget=/^\d{2}:\d{2}(:\d{2})?$/.test(S.daily)?S.daily:'14:00';
+var reachedUntil=0;
+dTime.value=dTarget;
+function setDaily(){
+  if(!dTime.value)return;
+  dTarget=dTime.value;S.daily=dTarget;save();reachedUntil=0;tick();
+}
+$('d-set').addEventListener('click',setDaily);
+dTime.addEventListener('change',setDaily);
+dTime.addEventListener('keydown',function(e){if(e.key==='Enter')setDaily()});
+function nextDaily(now){
+  var p=dTarget.split(':').map(Number),t=new Date(now);
+  t.setHours(p[0],p[1],p[2]||0,0);
+  if(t<=now)t.setDate(t.getDate()+1);
+  return t;
+}
+function fmtT(d){return d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}
+function renderDaily(now){
+  var t=nextDaily(now),diff=t-now;
+  if(diff>DAY-1000&&!reachedUntil&&now-lastDaily<2000&&lastDaily)reachedUntil=+now+5000;
+  lastDaily=+now;
+  var h=Math.floor(diff/HOUR),m=Math.floor(diff%HOUR/MIN),s=Math.floor(diff%MIN/1000);
+  dCount.textContent=pad(h)+':'+pad(m)+':'+pad(s);
+  dStatus.textContent=now<reachedUntil?'Target time reached!':
+    'Time remaining until '+fmtT(t)+(t.toDateString()===now.toDateString()?' today:':' tomorrow:');
+  if(S.tab==='daily'||!S.tab)document.title=dCount.textContent+' · Time Tools';
+}
+var lastDaily=0;
+
+/* ---------- future date ---------- */
+var eDate=$('e-date'),eBase=$('e-base'),eWk=$('e-weekends');
+var eCount=$('e-count'),eStatus=$('e-status'),eBar=$('e-bar'),ePct=$('e-pct'),eNote=$('e-note');
+var tz=new Date().getTimezoneOffset()*MIN;
+function toLocalIso(d){return new Date(d-tz).toISOString().slice(0,16)}
+if(!S.target||isNaN(new Date(S.target))){var d7=new Date();d7.setDate(d7.getDate()+7);S.target=toLocalIso(d7)}
+eDate.value=S.target;
+eBase.value=S.base||'auto';eWk.checked=!!S.weekends;
+function startFor(val){
+  if(!S.starts[val]){S.starts[val]=Date.now();save()}
+  return new Date(S.starts[val]);
+}
+eDate.addEventListener('change',function(){
+  if(eDate.value){S.target=eDate.value;startFor(S.target);save()}
+  tick();
+});
+eBase.addEventListener('change',function(){S.base=eBase.value;save();tick()});
+eWk.addEventListener('change',function(){S.weekends=eWk.checked;save();tick()});
+
+var isWk=function(d){var g=d.getDay();return g===0||g===6};
+function weekendMs(a,b){
+  if(a>=b)return 0;
+  var cur=new Date(a),sum=0;
+  while(cur<b){
+    var nx=new Date(cur);nx.setHours(24,0,0,0);
+    var end=nx<b?nx:b;
+    if(isWk(cur))sum+=end-cur;
+    cur=nx;
+  }
+  return sum;
+}
+var wkCache={};
+function weekendFromMidnight(mid,target){
+  var k=+mid+'|'+(+target);
+  if(!(k in wkCache)){wkCache={};wkCache[k]=weekendMs(mid,target)}
+  return wkCache[k];
+}
+function weekendBetween(a,b){
+  var mid=new Date(a);mid.setHours(0,0,0,0);
+  return weekendFromMidnight(mid,b)-(isWk(a)?a-mid:0);
+}
+var fmtDT=function(d){return d.toLocaleString([],{dateStyle:'short',timeStyle:'short'})};
+function setCount(d,h,m,s){
+  eCount.textContent='';
+  [[d,'d'],[pad(h),'h'],[pad(m),'m'],[pad(s),'s']].forEach(function(p,i){
+    eCount.appendChild(document.createTextNode((i?' ':'')+p[0]));
+    var sp=document.createElement('span');sp.className='sub';sp.textContent=p[1];eCount.appendChild(sp);
+  });
+}
+function progress(p,txt,note){eBar.style.width=p+'%';eBar.style.minWidth=p>0?'12px':'0';eBar.parentNode.setAttribute('aria-valuenow',Math.round(p));ePct.textContent=txt;eNote.textContent=note||''}
+function renderEvent(now){
+  if(!eDate.value){eCount.textContent='Pick a date';eStatus.textContent='';progress(0,'0.0% done');return}
+  var target=new Date(eDate.value),mode=eBase.value,start;
+  if(isNaN(target)){return}
+  if(mode==='today'||(mode==='auto'&&target-now<2*DAY)){start=new Date(now);start.setHours(0,0,0,0)}
+  else if(mode==='year'){start=new Date(target.getFullYear(),0,1)}
+  else start=startFor(eDate.value);
+  var diff=target-now,total=target-start;
+  if(eWk.checked){
+    diff=Math.max(0,diff-weekendBetween(now,target));
+    total=Math.max(1,total-weekendMs(start,target));
+  }
+  if(target<=now||diff<=0){
+    eCount.textContent='Date Reached!';eStatus.textContent='';progress(100,'100% done');return;
+  }
+  setCount(Math.floor(diff/DAY),Math.floor(diff%DAY/HOUR),Math.floor(diff%HOUR/MIN),Math.floor(diff%MIN/1000));
+  eStatus.textContent=(eWk.checked?'Working time until ':'Time until ')+target.toLocaleDateString()+':';
+  if(now<start){progress(0,'0.0% done','0% = '+fmtDT(start));return}
+  var pc=Math.min(100,Math.max(0,(total-diff)/(total||1)*100));
+  progress(pc.toFixed(2),(pc>0&&pc<1?pc.toFixed(3):pc.toFixed(1))+'% done','0% measured from: '+fmtDT(start));
+}
+var startCache={};
+
+/* ---------- calculator ---------- */
+function calc(){
+  var v=$('c-start').value;
+  if(!v){$('c-out').textContent='--:-- --';$('c-note').textContent='';return}
+  var p=v.split(':').map(Number),h=Math.max(0,Number($('c-h').value)||0),m=Math.max(0,Number($('c-m').value)||0);
+  var delta=h*60+m,raw=p[0]*60+p[1]+($('c-op').value==='add'?delta:-delta);
+  var r=((raw%1440)+1440)%1440,days=Math.floor(raw/1440);
+  $('c-out').textContent=(Math.floor(r/60)%12||1)+':'+pad(r%60)+' '+(r>=720?'PM':'AM');
+  $('c-note').textContent=days===0?'':(days>0?'+':'−')+Math.abs(days)+(Math.abs(days)===1?' day':' days')+(days>0?' later':' earlier');
+}
+['c-start','c-op','c-h','c-m'].forEach(function(id){$(id).addEventListener('input',calc);$(id).addEventListener('change',calc)});
+
+/* ---------- clock loop ---------- */
+function tick(){
+  var now=new Date();
+  $('now').textContent=now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit'});
+  renderDaily(now);
+  if(S.tab==='event')renderEvent(now);
+  if(S.tab!=='daily'&&S.tab)document.title=S.tab==='event'&&eCount.textContent&&eCount.textContent.indexOf('Reached')<0?eCount.textContent.replace(/\s+/g,' ')+' · Time Tools':'Time Tools';
+}
+var timer;
+function loop(){tick();timer=setTimeout(loop,1000-Date.now()%1000+5)}
+document.addEventListener('visibilitychange',function(){if(!document.hidden){clearTimeout(timer);loop()}});
+
+if(['daily','event','calc'].indexOf(S.tab)<0)S.tab='daily';
+calc();showTab(S.tab);loop();
+})();
+</script>
+</body>
+</html>
